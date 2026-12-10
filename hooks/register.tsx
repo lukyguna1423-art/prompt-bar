@@ -138,7 +138,8 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const ring = (label: string, percent: number | null) => {
       const shown = percent ?? 0
-      const value = percent === null ? '–' : `${Math.round(percent)}%`
+      // Rounded down, as /usage shows it: 28.6 is 28%.
+      const value = percent === null ? '–' : `${Math.floor(percent)}%`
       let mark = <Text color={level(shown)}>{quarterRing(shown)}</Text>
       if (e.surface !== 'terminal') {
         const { Svg } = $.ui.resolve(e)

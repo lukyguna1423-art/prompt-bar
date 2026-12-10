@@ -32,7 +32,7 @@ function world(on: On, reply: Reply = {}) {
       context: { window: 200_000, tokens: 84_000, percent: 42 },
       rateLimits: [
         { kind: 'five_hour', percentUsed: 13.4 },
-        { kind: 'seven_day', percentUsed: 91 },
+        { kind: 'seven_day', percentUsed: 28.6 },
       ],
       promptCache: { isWarm: seen.expiresAt > clock.now(), expiresAt: seen.expiresAt, ttl: '1h' as const },
     },
@@ -70,7 +70,7 @@ test('the bar shows the numbers on every surface and calls no model', async ($, 
   await $.session.start(START)
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...BAR, surface })
-    for (const text of [/42%/, /13%/, /91%/, /warm 60m/]) {
+    for (const text of [/42%/, /13%/, /28%/, /warm 60m/]) {
       expect(await ui.find({ type: 'Text', text })).toBeDefined()
     }
     await ui.unmount()
