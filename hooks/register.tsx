@@ -1,11 +1,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Numbers } from '../types'
+import type { Numbers, Undo } from '../types'
 
 const EMPTY: Numbers = { context: null, fiveHour: null, sevenDay: null, warmMinutes: 0 }
 const numbers = atom({ plugin: 'prompt-bar', key: 'numbers' } as const, EMPTY)
 const isWriting = atom({ plugin: 'prompt-bar', key: 'isWriting' } as const, false)
+const undo = atom({ plugin: 'prompt-bar', key: 'undo' } as const, null)
+
+// Prompts the person sends. Background ones (a finished task, a timer) leave the box alone.
+const SENT_BY_PERSON = ['composer', 'bridge', 'sdk', 'unclassified']
 
 const REFRESH_MS = 15_000
 const MAX_TOKENS = 16_000
@@ -70,7 +74,21 @@ async function masterPrompt($: EngineInterface) {
   const { isFilled } = await $.prompt.fill({ text: reply.text.trim() })
   if (!isFilled) {
     $.ui.toast('Master prompt could not write to the prompt box.')
+    return
   }
+  await update($, undo, () => ({ text: draft, label: 'Undo' }))
+}
+
+// Swaps the box with the kept text, so edits made after a rewrite are never lost either.
+async function swapBack($: EngineInterface, kept: Undo) {
+  const { text: current } = await $.prompt.read()
+  const { isFilled } = await $.prompt.fill({ text: kept.text })
+  if (!isFilled) {
+    $.ui.toast(`${kept.label} could not write to the prompt box.`)
+    return
+  }
+  const label = kept.label === 'Undo' ? 'Redo' : 'Undo'
+  await update($, undo, () => (current.trim() === '' ? null : { text: current, label }))
 }
 
 const level = (percent: number) => (percent >= 90 ? 'error' : percent >= 70 ? 'warning' : 'success')
@@ -112,12 +130,21 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('prompt.submit', async ($, e, next) => {
+    if (!e.isMeta && SENT_BY_PERSON.includes(e.origin.kind)) {
+      await update($, undo, () => null)
+    }
+
+    return next(e)
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) {
       return next(e)
     }
     const { context, fiveHour, sevenDay, warmMinutes } = await read($, numbers)
     const writing = await read($, isWriting)
+    const kept = await read($, undo)
 
     const press = async () => {
       if (isBusy) {
@@ -169,6 +196,7 @@ export const register: Register = on => {
           )}
         </Box>
         <Button key="master-prompt" label={writing ? 'Writing…' : 'Master prompt'} onPress={press} />
+        {kept && !writing && <Button key="undo" label={kept.label} onPress={() => swapBack($, kept)} />}
       </Box>
     )
   })

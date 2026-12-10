@@ -6,7 +6,7 @@ A Claude Code mod that adds one bar above the prompt box, in the terminal and th
 - the prompt cache: "warm" with the minutes left, or "cold"
 - a **Master prompt** button that rewrites your draft into a stronger prompt and puts it back in the box for you to read before sending
 
-The bar reads Claude Code's own numbers and makes no model calls. Only pressing Master prompt calls the model, which uses some of your limits. It replaces your draft, so copy a draft you want to keep.
+The bar reads Claude Code's own numbers and makes no model calls. Only pressing Master prompt calls the model, which uses some of your limits. An **Undo** button then brings your own draft back until you send.
 
 ## Install
 

@@ -25,6 +25,7 @@ function world(on: On, reply: Reply = {}) {
   const clock = mock.clock(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.measure', (_, e) => ({ changed: e.changed }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
   on('session.model', () => ({ value: 'opus' }))
   on('session.usage', () => ({
     value: {
@@ -139,5 +140,36 @@ test('a draft edited while the model writes is left alone', async ($, on) => {
   const ui = await $.ui.mount({ ...BAR, surface: 'desktop' })
   await ui.press({ key: 'master-prompt' })
   expect(seen.draft).toBe('fix the login and the logout')
+  await ui.unmount()
+})
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`Undo brings the draft back and Redo the edited rewrite on ${surface}`, async ($, on) => {
+    const { seen } = world(on)
+    await $.session.start(START)
+    seen.draft = 'fix the login'
+    const ui = await $.ui.mount({ ...BAR, surface })
+    expect(await ui.find({ key: 'undo' })).toBeUndefined()
+    await ui.press({ key: 'master-prompt' })
+    seen.draft = 'a stronger prompt, edited'
+    await ui.press({ key: 'undo' })
+    expect(seen.draft).toBe('fix the login')
+    await ui.press({ key: 'undo' })
+    expect(seen.draft).toBe('a stronger prompt, edited')
+    expect(seen.models).toBe(1)
+    await ui.unmount()
+  })
+}
+
+test('Undo goes away once the person sends, not on a background prompt', async ($, on) => {
+  const { seen } = world(on)
+  await $.session.start(START)
+  seen.draft = 'fix the login'
+  const ui = await $.ui.mount({ ...BAR, surface: 'desktop' })
+  await ui.press({ key: 'master-prompt' })
+  await $.prompt.submit({ text: 'task done', origin: { kind: 'task-notification' }, wait: true })
+  expect(await ui.find({ key: 'undo' })).toBeDefined()
+  await $.prompt.submit({ text: 'a stronger prompt', origin: { kind: 'composer' }, wait: true })
+  expect(await ui.find({ key: 'undo' })).toBeUndefined()
   await ui.unmount()
 })
